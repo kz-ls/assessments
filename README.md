@@ -98,12 +98,27 @@ time to respond faster.
   entry expires. An in-memory cache is enough for one instance, while several instances would need a shared one such as Redis.
   Errors should not be cached.
 
+**Data changing while pages are being fetched.** Each page is a separate call, so the pages are not one snapshot. If articles
+change between calls, a title could be missed, repeated or out of date. This applies to both sequential and parallel fetching,
+although parallel fetching shortens the window.
+
+- **Today:** we accept this and don't check for it.
+- **Comparing `total` across pages** would catch most additions and removals. It would miss modified articles, and an addition
+  and a removal that cancel out.
+- **Comparing `ETag` values** would also catch modifications. The HackerRank API sends one for each page, so we could check
+  every page again after the last one and start over if any had changed. This doubles the article calls, and it detects
+  changes without preventing them.
+- **Ideally,** the API would provide a version id or last modified time for the whole result set, so that every page could be
+  requested from the same version. It doesn't offer this today.
+
 ## Known limitations
 
 - The response is a flat list of strings, as the brief asks, so a client can't tell whether the first item is the `about`
   text or a title.
 - Article pages are fetched one at a time, so authors with many pages take longer. The timeouts (2s to connect, 5s to
   respond) apply to each call, not to the whole request.
+- A history may be inconsistent if the data changes while its pages are being fetched. See
+  [Design considerations](#design-considerations).
 - There are no retries and no caching.
 - The HackerRank API has no published specification that we could find, so the models are based on the brief and on observed
   responses.
