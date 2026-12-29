@@ -69,6 +69,17 @@ The OpenAPI spec, including the JSON schemas, is generated from the controller. 
 - **Only null or empty values are skipped.** A value containing only spaces is kept, following the wording of the brief.
 - **If any API call fails, the whole request fails.** The endpoint returns an error, not a partial history.
 
+## Design considerations
+
+**Rate limiting (429) from the HackerRank API.** We sent 100 requests, at up to about 9 per second, and saw no 429 responses
+or rate-limit headers. A limit may still exist at higher volumes.
+
+- **Today:** a 429 is handled like any other error status. The caller gets a 502 with the detail "The articles API returned
+  status 429".
+- **If rate limiting became a real problem:** we would give it its own exception, retry a limited number of times while
+  respecting `Retry-After`, and cache author histories to make fewer calls. We left this out because we haven't seen it
+  happen.
+
 ## Known limitations
 
 - The response is a flat list of strings, as the brief asks, so a client can't tell whether the first item is the `about`
