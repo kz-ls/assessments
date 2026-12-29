@@ -136,9 +136,19 @@ The OpenAPI spec, including the JSON schemas, is generated from the controller. 
   reject the request before calling the API, because a history can't be looked up without an author. Returning `[]` would
   hide the mistake, as the caller couldn't tell it apart from an author with no history.
 - **Only null or empty values are skipped.** A value containing only spaces is kept, following the wording of the brief.
-- **If any API call fails, the whole request fails.** The endpoint returns an error, not a partial history.
+- **If any API call fails, the whole request fails.** The endpoint returns an error, not a partial history. See
+  [Design considerations](#design-considerations).
 
 ## Design considerations
+
+**All or nothing instead of partial results.** A history takes several calls, so some can succeed before one fails.
+
+- **Today:** if any call fails, we discard what was fetched and return an error. A 200 always means that every page was fetched.
+- **Why not return what we have:** a partial history is an extra state that the caller would have to handle. They would need to
+  track what they had received and what was missing, and a flat list of strings has no place to say so. With all or nothing, they
+  either have the history or can simply send the same request again. This is safe because the endpoint only reads data.
+- **The trade-off:** one failed page loses the pages that did succeed, and a new request fetches them all again. That is a small
+  cost here, as the largest author in the data has only 2 pages.
 
 **Rate limiting (429) from the HackerRank API.** We sent 100 requests, at up to about 9 per second, and saw no 429 responses
 or rate-limit headers. A limit may still exist at higher volumes.
@@ -235,6 +245,7 @@ The decisions were mine, including:
 - Separating the code into packages, with a distinct exception for each kind of failure, a controller advice to handle them,
   unit tests for them, and logging in the service.
 - Returning 400 for a blank author, and 200 with `[]` for an unknown one.
+- Failing the whole request when any call fails, so callers never have to deal with a partial history.
 - Publishing an API spec with JSON schemas.
 - Keeping retries, parallel fetching, caching and telemetry out of this version, and accepting that data may change between
   page calls. I raised these trade-offs, and Claude helped to write them up.
