@@ -81,6 +81,14 @@ or rate-limit headers. A limit may still exist at higher volumes.
   respecting `Retry-After`, and cache author histories to make fewer calls. We left this out because we haven't seen it
   happen.
 
+**Fetching article pages in parallel.** The first page gives `total_pages`, so the remaining pages could be fetched at the same
+time to respond faster.
+
+- **Today:** pages are fetched one at a time. Parallel calls would be overkill here, as the largest author in the data has only
+  2 pages.
+- **If authors had many more pages:** we would fetch them in parallel with a cap on simultaneous calls, and keep the titles in
+  page order. The cap matters because sending more calls at once makes a 429 from the HackerRank API more likely.
+
 ## Known limitations
 
 - The response is a flat list of strings, as the brief asks, so a client can't tell whether the first item is the `about`
