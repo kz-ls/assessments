@@ -29,6 +29,13 @@ Run the tests, which don't call the real API:
 ./gradlew test
 ```
 
+Check the running app against each requirement in the brief, using live HackerRank data. This needs `curl` and `jq`, prints
+PASS or FAIL for each check, and exits with 1 if any fail:
+
+```bash
+./scripts/acceptance-test.sh
+```
+
 ## How the history is built
 
 1. The author's `about` comes first. It is skipped when null or empty.

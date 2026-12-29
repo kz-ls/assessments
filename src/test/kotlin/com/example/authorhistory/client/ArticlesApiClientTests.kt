@@ -11,6 +11,7 @@ import org.springframework.mock.http.client.MockClientHttpResponse
 import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.ResponseCreator
 import org.springframework.test.web.client.match.MockRestRequestMatchers.anything
+import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withException
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
@@ -29,6 +30,18 @@ class ArticlesApiClientTests {
 	private val builder = RestClient.builder()
 	private val server = MockRestServiceServer.bindTo(builder).build()
 	private val client = ArticlesApiClient(builder, "http://api.test")
+
+	@Test
+	fun `encodes special characters in the author`() {
+		val emptyPage = withSuccess("""{"page": 1, "total_pages": 0, "data": []}""", APPLICATION_JSON)
+		server.expect(requestTo("http://api.test/article_users?username=a%26b%3Dc%20d")).andRespond(emptyPage)
+		server.expect(requestTo("http://api.test/articles?author=a%26b%3Dc%20d&page=1")).andRespond(emptyPage)
+
+		client.findUser("a&b=c d")
+		client.getArticles("a&b=c d", 1)
+
+		server.verify()
+	}
 
 	@Test
 	fun `reports a server error status`() {

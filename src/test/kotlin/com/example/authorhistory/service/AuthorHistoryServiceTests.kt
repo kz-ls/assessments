@@ -1,11 +1,13 @@
 package com.example.authorhistory.service
 
 import com.example.authorhistory.client.ArticlesApiClient
+import com.example.authorhistory.exception.ArticlesApiStatusException
 import com.example.authorhistory.exception.InvalidAuthorException
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
+import org.springframework.test.web.client.response.MockRestResponseCreators.withServerError
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestClient
 import kotlin.test.assertEquals
@@ -74,6 +76,31 @@ class AuthorHistoryServiceTests {
 
 		assertEquals(emptyList(), service.getAuthorHistory("bob"))
 		server.verify()
+	}
+
+	@Test
+	fun `returns titles when the author has articles but no user record`() {
+		stub("/article_users?username=bob", data = "", page = 1, totalPages = 0)
+		stubArticles("""{"title": "First", "story_title": null}""")
+
+		assertEquals(listOf("First"), service.getAuthorHistory("bob"))
+	}
+
+	@Test
+	fun `keeps values that contain only spaces`() {
+		stubUser("""{"username": "bob", "about": " "}""")
+		stubArticles("""{"title": " ", "story_title": "Unused"}""")
+
+		assertEquals(listOf(" ", " "), service.getAuthorHistory("bob"))
+	}
+
+	@Test
+	fun `fails instead of returning a partial history when a later page fails`() {
+		stubUser("""{"username": "bob", "about": "About Bob"}""")
+		stubArticles("""{"title": "First", "story_title": null}""", page = 1, totalPages = 2)
+		server.expect(requestTo("http://api.test/articles?author=bob&page=2")).andRespond(withServerError())
+
+		assertFailsWith<ArticlesApiStatusException> { service.getAuthorHistory("bob") }
 	}
 
 	@Test
