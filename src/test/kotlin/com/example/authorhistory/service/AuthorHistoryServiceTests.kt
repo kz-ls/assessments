@@ -1,6 +1,7 @@
 package com.example.authorhistory.service
 
 import com.example.authorhistory.client.ArticlesApiClient
+import com.example.authorhistory.exception.InvalidAuthorException
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.web.client.MockRestServiceServer
@@ -8,6 +9,7 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.request
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestClient
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class AuthorHistoryServiceTests {
 
@@ -63,6 +65,11 @@ class AuthorHistoryServiceTests {
 
 		assertEquals(listOf("About Bob", "First", "Second"), service.getAuthorHistory("bob"))
 		server.verify()
+	}
+
+	@Test
+	fun `rejects a blank author without calling the API`() {
+		assertFailsWith<InvalidAuthorException> { service.getAuthorHistory(" ") }
 	}
 
 	private fun stubUser(user: String) =
