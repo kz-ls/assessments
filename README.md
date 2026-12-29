@@ -113,7 +113,7 @@ sequenceDiagram
 | 200 | Success, including an unknown author, which returns `[]` |
 | 400 | The `author` parameter is missing or blank. This is our own validation, not a HackerRank API error |
 | 502 | The HackerRank API returned an error status or an invalid response |
-| 503 | The HackerRank API could not be reached, or the connection was lost |
+| 503 | The HackerRank API could not be reached, or its response was cut off or stalled partway |
 | 504 | The HackerRank API timed out |
 | 500 | Unexpected error |
 
@@ -145,9 +145,16 @@ or rate-limit headers. A limit may still exist at higher volumes.
 
 - **Today:** a 429 is handled like any other error status. The caller gets a 502 with the detail "The articles API returned
   status 429".
-- **If rate limiting became a real problem:** we would give it its own exception, retry a limited number of times while
-  respecting `Retry-After`, and cache author histories to make fewer calls. We left this out because we haven't seen it
-  happen.
+- **If rate limiting became a real problem:** we would give it its own exception, cache author histories to make fewer calls, and
+  retry only when the wait in `Retry-After` is short enough for the caller. We left this out because we haven't seen it happen.
+
+**Retries and circuit breaking.** Our endpoint is synchronous, so the caller is waiting while we call the HackerRank API.
+
+- **Today:** there are no retries. A failure is returned straight away, and the status tells the caller what went wrong. By the
+  time a retry succeeded, the caller might already have timed out.
+- **If failures became common:** we would consider caching first. We would retry only short-lived failures, such as a lost
+  connection, and only within a total time limit. If the HackerRank API stayed down, a circuit breaker would let us fail fast
+  instead of making every caller wait for a timeout.
 
 **Fetching article pages in parallel.** The first page gives `total_pages`, so the remaining pages could be fetched at the same
 time to respond faster.
@@ -157,7 +164,8 @@ time to respond faster.
 - **If authors had many more pages:** we would fetch them in parallel with a cap on simultaneous calls, and keep the titles in
   page order. The cap matters because sending more calls at once makes a 429 from the HackerRank API more likely.
 
-**Caching author histories.** Caching suits data that is read often and changes rarely, which is likely for author histories.
+**Caching author histories.** The service is stateless: it has no database and only passes data through. Caching suits data that
+is read often and changes rarely, which is likely for author histories.
 
 - **Today:** there is no cache. Every request calls the HackerRank API at least twice, once for the user and once per page of
   articles. This keeps the code simple and the data current.
@@ -192,15 +200,29 @@ although parallel fetching shortens the window.
 
 ## Known limitations
 
-- The response is a flat list of strings, as the brief asks, so a client can't tell whether the first item is the `about`
-  text or a title.
-- Article pages are fetched one at a time, so authors with many pages take longer. The timeouts (2s to connect, 5s to
-  respond) apply to each call, not to the whole request.
-- A history may be inconsistent if the data changes while its pages are being fetched. See
-  [Design considerations](#design-considerations).
-- There are no retries, no caching, and no metrics or health checks.
-- The HackerRank API has no published specification that we could find, so the models are based on the brief and on observed
-  responses.
+These keep the solution close to the brief. The reasons, and what we would do next, are under
+[Design considerations](#design-considerations).
+
+**Response**
+
+- It is a flat list of strings, as the brief asks, so a client can't tell whether the first item is the `about` text or a title.
+  An unknown author also looks the same as one with no history: both return `[]`.
+- Text is returned exactly as the HackerRank API sends it. Some `about` values contain HTML, so a web page should escape them
+  before showing them.
+- The whole history is returned at once. An author with thousands of articles would need a paged response.
+
+**Calls to the HackerRank API**
+
+- Pages are fetched one at a time, so authors with many pages take longer. The timeouts (2s to connect, 5s to respond) apply to
+  each call, not to the whole request.
+- There are no retries and no caching, so each request depends on the HackerRank API being available.
+- A history may be inconsistent if the data changes while its pages are being fetched.
+- The API has no published specification that we could find, so the models are based on the brief and on observed responses.
+
+**Before production**
+
+- The endpoint would need authentication and its own rate limiting, as well as metrics and health checks. The brief doesn't ask
+  for these.
 
 ## AI tools used
 
@@ -214,5 +236,5 @@ The decisions were mine, including:
   unit tests for them, and logging in the service.
 - Returning 400 for a blank author, and 200 with `[]` for an unknown one.
 - Publishing an API spec with JSON schemas.
-- Keeping parallel fetching, caching and telemetry out of this version, and accepting that data may change between page calls. I raised
-  these trade-offs, and Claude Code helped to write them up.
+- Keeping retries, parallel fetching, caching and telemetry out of this version, and accepting that data may change between
+  page calls. I raised these trade-offs, and Claude helped to write them up.
