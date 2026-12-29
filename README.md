@@ -89,6 +89,15 @@ time to respond faster.
 - **If authors had many more pages:** we would fetch them in parallel with a cap on simultaneous calls, and keep the titles in
   page order. The cap matters because sending more calls at once makes a 429 from the HackerRank API more likely.
 
+**Caching author histories.** Caching suits data that is read often and changes rarely, which is likely for author histories.
+
+- **Today:** there is no cache. Every request calls the HackerRank API at least twice, once for the user and once per page of
+  articles. This keeps the code simple and the data current.
+- **If the endpoint became read-heavy:** we would cache each author's history for a limited time. Responses would be faster,
+  and fewer calls would also make a 429 less likely. The trade-off is that a history could be out of date until its cache
+  entry expires. An in-memory cache is enough for one instance, while several instances would need a shared one such as Redis.
+  Errors should not be cached.
+
 ## Known limitations
 
 - The response is a flat list of strings, as the brief asks, so a client can't tell whether the first item is the `about`
