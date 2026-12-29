@@ -151,6 +151,17 @@ although parallel fetching shortens the window.
 - **Ideally,** the API would provide a version id or last modified time for the whole result set, so that every page could be
   requested from the same version. It doesn't offer this today.
 
+**Telemetry.** A production service would need metrics and health checks, so that problems show up before users report them.
+
+- **Today:** there are only logs, which is enough for this exercise.
+- **For production:** we would add Spring Boot Actuator with Micrometer, and collect:
+  - **Status code counts** for our endpoint and for the HackerRank API, to show whether errors start with us or with them. This
+    would also reveal any 429s.
+  - **Call durations** for both, including slow percentiles such as p95, to check whether the timeouts are set well and whether
+    caching or parallel fetching is worth adding.
+  - **Health checks** for the app itself. HackerRank API failures would be tracked and alerted on separately, because restarting
+    our app would not fix them.
+
 ## Known limitations
 
 - The response is a flat list of strings, as the brief asks, so a client can't tell whether the first item is the `about`
@@ -159,7 +170,7 @@ although parallel fetching shortens the window.
   respond) apply to each call, not to the whole request.
 - A history may be inconsistent if the data changes while its pages are being fetched. See
   [Design considerations](#design-considerations).
-- There are no retries and no caching.
+- There are no retries, no caching, and no metrics or health checks.
 - The HackerRank API has no published specification that we could find, so the models are based on the brief and on observed
   responses.
 
@@ -175,5 +186,5 @@ The decisions were mine, including:
   unit tests for them, and logging in the service.
 - Returning 400 for a blank author, and 200 with `[]` for an unknown one.
 - Publishing an API spec with JSON schemas.
-- Keeping parallel fetching and caching out of this version, and accepting that data may change between page calls. I raised
+- Keeping parallel fetching, caching and telemetry out of this version, and accepting that data may change between page calls. I raised
   these trade-offs, and Claude Code helped to write them up.
