@@ -38,6 +38,46 @@ Run the tests, which don't call the real API:
 [docs/response-comparison.md](docs/response-comparison.md) shows the original API responses next to ours for authors that
 cover each of these rules.
 
+### Request flow
+
+```mermaid
+sequenceDiagram
+    actor Client
+    participant Controller as Controller
+    participant Service as Service
+    participant ApiClient as API client
+    participant API as HackerRank API
+    participant Handler as Exception handler
+
+    Client->>Controller: GET /api/author-history?author=name
+    Controller->>Service: getAuthorHistory(author)
+
+    alt author is blank
+        Service-->>Handler: InvalidAuthorException
+        Handler-->>Client: 400 problem details
+    else every HackerRank API call succeeds
+        Service->>ApiClient: findUser(author)
+        ApiClient->>API: GET /article_users?username=name
+        API-->>ApiClient: user, or no data
+        ApiClient-->>Service: ArticleUser or null
+        Note over Service: Add about, unless null or empty
+
+        loop page 1 to total_pages, at least once
+            Service->>ApiClient: getArticles(author, page)
+            ApiClient->>API: GET /articles?author=name&page=n
+            API-->>ApiClient: one page of articles
+            ApiClient-->>Service: PagedResponse of Article
+            Note over Service: Add title, or else story_title<br/>Skip the article if both are null or empty
+        end
+
+        Service-->>Controller: history
+        Controller-->>Client: 200 JSON array of strings
+    else a HackerRank API call fails, at any point
+        ApiClient-->>Handler: ArticlesApiException subclass
+        Handler-->>Client: 502, 503 or 504 problem details
+    end
+```
+
 ## Responses
 
 | Status | When |
@@ -125,5 +165,15 @@ although parallel fetching shortens the window.
 
 ## AI tools used
 
-Claude Code (Claude Opus 5.6), in VS Code. It was used to scaffold the project, write the code, tests and documentation, and
-check the endpoint against the live API.
+I used Claude Code (Claude Opus 5.6) in VS Code. It scaffolded the project, wrote the code, tests and documentation, and
+checked the endpoint against the live API, under my direction.
+
+The decisions were mine, including:
+
+- Using Kotlin and Spring Boot, starting with the happy path and the rules for `about`, `title` and `story_title`.
+- Separating the code into packages, with a distinct exception for each kind of failure, a controller advice to handle them,
+  unit tests for them, and logging in the service.
+- Returning 400 for a blank author, and 200 with `[]` for an unknown one.
+- Publishing an API spec with JSON schemas.
+- Keeping parallel fetching and caching out of this version, and accepting that data may change between page calls. I raised
+  these trade-offs, and Claude Code helped to write them up.
