@@ -14,37 +14,43 @@ class AuthorHistoryService(private val articlesApi: ArticlesApiClient) {
 	fun getAuthorHistory(author: String): List<String> {
 		if (author.isBlank()) throw InvalidAuthorException()
 
-		// The author comes from the request, so line breaks could forge log entries.
-		val logAuthor = author.replace(CONTROL_CHARACTERS, "_")
-		log.info("Fetching history for author '{}'", logAuthor)
+		log.info("Fetching history for author '{}'", author.forLog())
+		val history = listOfNotNull(fetchAbout(author)) + fetchTitles(author)
+		log.info("Returning {} history items for author '{}'", history.size, author.forLog())
 
-		val history = mutableListOf<String>()
+		return history
+	}
 
+	/** The author's about text, or null when it is empty or the author is not found. */
+	private fun fetchAbout(author: String): String? {
 		val user = articlesApi.findUser(author)
-		if (user == null) log.info("No user found for author '{}'", logAuthor)
+		if (user == null) log.info("No user found for author '{}'", author.forLog())
+		return user?.about?.ifEmpty { null }
+	}
 
-		val about = user?.about
-		if (!about.isNullOrEmpty()) history.add(about)
-
+	/** The titles from every page of the author's articles, in order. */
+	private fun fetchTitles(author: String): List<String> {
+		val titles = mutableListOf<String>()
 		var page = 1
 		do {
 			val response = articlesApi.getArticles(author, page)
-			val titles = response.data.mapNotNull(::selectTitle)
-			history.addAll(titles)
+			val pageTitles = response.data.mapNotNull(::selectTitle)
+			titles.addAll(pageTitles)
 			log.debug(
 				"Articles page {} of {} for author '{}': {} records, {} without a title",
-				page, response.totalPages, logAuthor, response.data.size, response.data.size - titles.size,
+				page, response.totalPages, author.forLog(), response.data.size, response.data.size - pageTitles.size,
 			)
 			page++
 		} while (page <= response.totalPages)
-
-		log.info("Returning {} history items for author '{}'", history.size, logAuthor)
-		return history
+		return titles
 	}
 
 	/** Prefers title, falls back to storyTitle, or null when neither has a value. */
 	private fun selectTitle(article: Article): String? =
 		listOf(article.title, article.storyTitle).firstOrNull { !it.isNullOrEmpty() }
+
+	/** The author comes from the request, so line breaks could forge log entries. */
+	private fun String.forLog(): String = replace(CONTROL_CHARACTERS, "_")
 
 	private companion object {
 		val CONTROL_CHARACTERS = Regex("\\p{Cntrl}")
