@@ -43,7 +43,7 @@ cover each of these rules.
 | Status | When |
 |---|---|
 | 200 | Success, including an unknown author, which returns `[]` |
-| 400 | The `author` parameter is missing or blank |
+| 400 | The `author` parameter is missing or blank. This is our own validation, not a HackerRank API error |
 | 502 | The HackerRank API returned an error status or an invalid response |
 | 503 | The HackerRank API could not be reached, or the connection was lost |
 | 504 | The HackerRank API timed out |
@@ -63,9 +63,10 @@ The OpenAPI spec, including the JSON schemas, is generated from the controller. 
 
 - **An unknown author returns 200 with `[]`.** The brief doesn't say what to return when an author isn't found. The
   HackerRank API returns 200 with no data in this case, so this endpoint does the same.
-- **A blank or missing `author` returns 400.** The brief doesn't cover this either. A history can't be looked up without an
-  author, so this is a mistake in the request. Returning `[]` would hide it, because the caller couldn't tell it apart from
-  an author with no history. This differs from the HackerRank API, which returns 200 with no data for a blank name.
+- **A blank or missing `author` returns 400. This is our decision.** Neither the brief nor the HackerRank API asks for it:
+  the API returns 200 with no data for a blank name, and 200 with every author's records when the parameter is missing. We
+  reject the request before calling the API, because a history can't be looked up without an author. Returning `[]` would
+  hide the mistake, as the caller couldn't tell it apart from an author with no history.
 - **Only null or empty values are skipped.** A value containing only spaces is kept, following the wording of the brief.
 - **If any API call fails, the whole request fails.** The endpoint returns an error, not a partial history.
 
