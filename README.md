@@ -51,6 +51,14 @@ cover each of these rules.
 
 Error bodies use the standard problem details format (RFC 9457).
 
+## API spec
+
+The OpenAPI spec, including the JSON schemas, is generated from the controller. With the app running:
+
+- JSON: <http://localhost:8080/v3/api-docs>
+- YAML: <http://localhost:8080/v3/api-docs.yaml>
+- Swagger UI, to browse and try the endpoint: <http://localhost:8080/swagger-ui.html>
+
 ## Assumptions
 
 - **An unknown author returns 200 with `[]`.** The brief doesn't say what to return when an author isn't found. The
