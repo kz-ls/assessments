@@ -68,6 +68,15 @@ class AuthorHistoryServiceTests {
 	}
 
 	@Test
+	fun `returns an empty history when the author is not found`() {
+		stub("/article_users?username=bob", data = "", page = 1, totalPages = 0)
+		stub("/articles?author=bob&page=1", data = "", page = 1, totalPages = 0)
+
+		assertEquals(emptyList(), service.getAuthorHistory("bob"))
+		server.verify()
+	}
+
+	@Test
 	fun `rejects a blank author without calling the API`() {
 		assertFailsWith<InvalidAuthorException> { service.getAuthorHistory(" ") }
 	}

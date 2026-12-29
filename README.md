@@ -1,0 +1,77 @@
+# Author History
+
+An HTTP GET endpoint that returns an author's history: their `about` text followed by the titles of all their articles.
+The data comes from the HackerRank mock API (`article_users` and `articles`).
+
+Built with Kotlin, Spring Boot 4.2 and Gradle.
+
+## Run it locally
+
+You need JDK 25 and internet access. Gradle is downloaded by the wrapper.
+
+```bash
+./gradlew bootRun
+```
+
+The app starts on port 8080:
+
+```bash
+curl 'http://localhost:8080/api/author-history?author=WisNorCan'
+```
+
+```json
+["bayesian optimist", "Switch from Chrome to Firefox"]
+```
+
+Run the tests, which don't call the real API:
+
+```bash
+./gradlew test
+```
+
+## How the history is built
+
+1. The author's `about` comes first. It is skipped when null or empty.
+2. Each article adds its `title`, or its `story_title` when `title` is null or empty. Articles with neither are ignored.
+3. All pages of articles are fetched, based on `total_pages`.
+
+[docs/response-comparison.md](docs/response-comparison.md) shows the original API responses next to ours for authors that
+cover each of these rules.
+
+## Responses
+
+| Status | When |
+|---|---|
+| 200 | Success, including an unknown author, which returns `[]` |
+| 400 | The `author` parameter is missing or blank |
+| 502 | The HackerRank API returned an error status or an invalid response |
+| 503 | The HackerRank API could not be reached, or the connection was lost |
+| 504 | The HackerRank API timed out |
+| 500 | Unexpected error |
+
+Error bodies use the standard problem details format (RFC 9457).
+
+## Assumptions
+
+- **An unknown author returns 200 with `[]`.** The brief doesn't say what to return when an author isn't found. The
+  HackerRank API returns 200 with no data in this case, so this endpoint does the same.
+- **A blank or missing `author` returns 400.** The brief doesn't cover this either. A history can't be looked up without an
+  author, so this is a mistake in the request. Returning `[]` would hide it, because the caller couldn't tell it apart from
+  an author with no history. This differs from the HackerRank API, which returns 200 with no data for a blank name.
+- **Only null or empty values are skipped.** A value containing only spaces is kept, following the wording of the brief.
+- **If any API call fails, the whole request fails.** The endpoint returns an error, not a partial history.
+
+## Known limitations
+
+- The response is a flat list of strings, as the brief asks, so a client can't tell whether the first item is the `about`
+  text or a title.
+- Article pages are fetched one at a time, so authors with many pages take longer. The timeouts (2s to connect, 5s to
+  respond) apply to each call, not to the whole request.
+- There are no retries and no caching.
+- The HackerRank API has no published specification that we could find, so the models are based on the brief and on observed
+  responses.
+
+## AI tools used
+
+Claude Code (Claude Opus 5.6), in VS Code. It was used to scaffold the project, write the code, tests and documentation, and
+check the endpoint against the live API.
