@@ -7,34 +7,55 @@ Built with Kotlin, Spring Boot 4.2 and Gradle.
 
 ## Run it locally
 
-You need JDK 25 and internet access. Gradle is downloaded by the wrapper.
+You need JDK 25 (check with `java -version`) and internet access. Gradle is downloaded by the wrapper. On Windows, use
+`gradlew.bat` in place of `./gradlew`.
 
 ```bash
+git clone https://github.com/kz-ls/assessments.git
+cd assessments
 ./gradlew bootRun
 ```
 
-The app starts on port 8080:
+The app starts on port 8080 and runs until you press Ctrl+C. In another terminal:
 
 ```bash
 curl 'http://localhost:8080/api/author-history?author=WisNorCan'
 ```
 
 ```json
-["bayesian optimist", "Switch from Chrome to Firefox"]
+["bayesian optimist","Switch from Chrome to Firefox"]
 ```
 
-Run the tests, which don't call the real API:
+If port 8080 is already in use, choose another one:
+
+```bash
+./gradlew bootRun --args='--server.port=8081'
+```
+
+You can also build a standalone jar and run that:
+
+```bash
+./gradlew bootJar
+java -jar build/libs/author-history-0.0.1-SNAPSHOT.jar
+```
+
+## Tests
 
 ```bash
 ./gradlew test
 ```
 
-Check the running app against each requirement in the brief, using live HackerRank data. This needs `curl` and `jq`, prints
-PASS or FAIL for each check, and exits with 1 if any fail:
+This runs the unit tests, plus an integration test that starts the whole app and calls it over HTTP. A local server stands in
+for the HackerRank API, so that errors, timeouts and stalled responses can be tested without depending on the real one.
+
+To check the running app against each requirement in the brief with live HackerRank data, run the acceptance script. It needs
+`curl` and `jq`, prints PASS or FAIL for each check, and exits with 1 if any fail:
 
 ```bash
 ./scripts/acceptance-test.sh
 ```
+
+If the app isn't on port 8080, set `BASE_URL`, for example `BASE_URL=http://localhost:8081 ./scripts/acceptance-test.sh`.
 
 ## How the history is built
 
